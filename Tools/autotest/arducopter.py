@@ -11955,8 +11955,10 @@ class AutoTestCopter(vehicle_test_suite.TestSuite):
     def VibrationRectificationBiasLearning(self):
         '''Test hover Z-bias learning for vibration rectification'''
         self.context_push()
+        # ACC_ZBIAS_LEARN bitmask: 1=learn+save, 2=use, 4=inhibit EKF when disarmed
+        # Value 3 = learn+save + use
         self.set_parameters({
-            "ACC_ZBIAS_LEARN": 2,
+            "ACC_ZBIAS_LEARN": 3,
             "SIM_ACC1_BIAS_Z": 0.15,
             "LOG_FILE_DSRMROT": 1,
         })
