@@ -20,7 +20,7 @@
 
 #include "AP_ExternalAHRS_config.h"
 
-#if HAL_EXTERNAL_AHRS_ENABLED
+#if AP_EXTERNAL_AHRS_ENABLED
 
 #include <AP_HAL/AP_HAL.h>
 #include <AP_Param/AP_Param.h>
@@ -59,7 +59,9 @@ public:
 #if AP_EXTERNAL_AHRS_MICROSTRAIN7_ENABLED
         MicroStrain7 = 7,
 #endif
-        // 8 reserved for SBG
+#if AP_EXTERNAL_AHRS_SBG_ENABLED
+        SBG = 8,
+#endif
         // 9 reserved for EulerNav
         // 10 reserved for Aeron
     };
@@ -120,6 +122,7 @@ public:
     bool get_gyro(Vector3f &gyro);
     bool get_accel(Vector3f &accel);
     void send_status_report(class GCS_MAVLINK &link) const;
+    bool get_variances(float &velVar, float &posVar, float &hgtVar, Vector3f &magVar, float &tasVar) const;
 
     // update backend
     void update();
@@ -209,5 +212,5 @@ namespace AP {
     AP_ExternalAHRS &externalAHRS();
 };
 
-#endif  // HAL_EXTERNAL_AHRS_ENABLED
+#endif  // AP_EXTERNAL_AHRS_ENABLED
 

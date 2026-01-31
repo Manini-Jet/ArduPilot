@@ -61,7 +61,7 @@
 #define UBLOX_MAX_EXTENSIONS 8
 #define UBLOX_GNSS_SETTINGS 1
 #ifndef UBLOX_TIM_TM2_LOGGING
-    #define UBLOX_TIM_TM2_LOGGING (BOARD_FLASH_SIZE>1024)
+    #define UBLOX_TIM_TM2_LOGGING (HAL_PROGRAM_SIZE_LIMIT_KB>1024)
 #endif
 
 #define UBLOX_MAX_GNSS_CONFIG_BLOCKS 7
@@ -121,6 +121,9 @@
 #define SAVE_CFG_RINV   (1<<9)
 #define SAVE_CFG_ANT    (1<<10)
 #define SAVE_CFG_ALL    (SAVE_CFG_IO|SAVE_CFG_MSG|SAVE_CFG_INF|SAVE_CFG_NAV|SAVE_CFG_RXM|SAVE_CFG_RINV|SAVE_CFG_ANT)
+
+#define START_OF_WEEK_THRESHOLD_MS  (60UL * AP_MSEC_PER_SEC)
+#define END_OF_WEEK_THRESHOLD_MS  AP_MSEC_PER_WEEK - START_OF_WEEK_THRESHOLD_MS
 
 class RTCM3_Parser;
 
@@ -695,7 +698,8 @@ private:
         GNSS_BEIDOU  = 0x03,
         GNSS_IMES    = 0x04,
         GNSS_QZSS    = 0x05,
-        GNSS_GLONASS = 0x06
+        GNSS_GLONASS = 0x06,
+        GNSS_NAVIC   = 0x07,
     };
     enum ubs_nav_fix_type {
         FIX_NONE = 0,
@@ -887,6 +891,7 @@ private:
         int8_t fetch_index;
         int8_t set_index;
     } active_config;
+    bool use_single_valget;
 
 #if GPS_MOVING_BASELINE
     // config for moving baseline base

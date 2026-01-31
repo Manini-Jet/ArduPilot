@@ -20,25 +20,19 @@
 void NavEKF3_core::FuseAirspeed()
 {
     // declarations
-    ftype vn;
-    ftype ve;
-    ftype vd;
-    ftype vwn;
-    ftype vwe;
     ftype SH_TAS[3];
     ftype SK_TAS[2];
     Vector24 H_TAS = {};
-    ftype VtasPred;
 
     // copy required states to local variable names
-    vn = stateStruct.velocity.x;
-    ve = stateStruct.velocity.y;
-    vd = stateStruct.velocity.z;
-    vwn = stateStruct.wind_vel.x;
-    vwe = stateStruct.wind_vel.y;
+    const ftype vn = stateStruct.velocity.x;
+    const ftype ve = stateStruct.velocity.y;
+    const ftype vd = stateStruct.velocity.z;
+    const ftype vwn = stateStruct.wind_vel.x;
+    const ftype vwe = stateStruct.wind_vel.y;
 
     // calculate the predicted airspeed
-    VtasPred = norm((ve - vwe) , (vn - vwn) , vd);
+    const ftype VtasPred = norm((ve - vwe) , (vn - vwn) , vd);
     // perform fusion of True Airspeed measurement
     if (VtasPred > 1.0f)
     {
@@ -155,31 +149,18 @@ void NavEKF3_core::FuseAirspeed()
             }
             stateStruct.quat.normalize();
 
-            // correct the covariance P = (I - K*H)*P
-            // take advantage of the empty columns in KH to reduce the
-            // number of operations
+            // correct the covariance P = (I - K*H)*P = P - K*H*P. take advantage of
+            // the zero elements of H to reduce the number of operations.
             for (unsigned i = 0; i<=stateIndexLim; i++) {
-                for (unsigned j = 0; j<=3; j++) {
-                    KH[i][j] = 0.0f;
-                }
-                for (unsigned j = 4; j<=6; j++) {
-                    KH[i][j] = Kfusion[i] * H_TAS[j];
-                }
-                for (unsigned j = 7; j<=21; j++) {
-                    KH[i][j] = 0.0f;
-                }
-                for (unsigned j = 22; j<=23; j++) {
-                    KH[i][j] = Kfusion[i] * H_TAS[j];
-                }
-            }
-            for (unsigned j = 0; j<=stateIndexLim; j++) {
-                for (unsigned i = 0; i<=stateIndexLim; i++) {
+                // j as the inner loop allows the compiler to hoist the KH product
+                // to save computation, and do the inner indexing more efficiently.
+                for (unsigned j = 0; j<=stateIndexLim; j++) {
                     ftype res = 0;
-                    res += KH[i][4] * P[4][j];
-                    res += KH[i][5] * P[5][j];
-                    res += KH[i][6] * P[6][j];
-                    res += KH[i][22] * P[22][j];
-                    res += KH[i][23] * P[23][j];
+                    res += (Kfusion[i] * H_TAS[4]) * P[4][j];
+                    res += (Kfusion[i] * H_TAS[5]) * P[5][j];
+                    res += (Kfusion[i] * H_TAS[6]) * P[6][j];
+                    res += (Kfusion[i] * H_TAS[22]) * P[22][j];
+                    res += (Kfusion[i] * H_TAS[23]) * P[23][j];
                     KHP[i][j] = res;
                 }
             }
@@ -280,15 +261,6 @@ void NavEKF3_core::SelectBetaDragFusion()
 void NavEKF3_core::FuseSideslip()
 {
     // declarations
-    ftype q0;
-    ftype q1;
-    ftype q2;
-    ftype q3;
-    ftype vn;
-    ftype ve;
-    ftype vd;
-    ftype vwn;
-    ftype vwe;
     const ftype R_BETA = 0.03f; // assume a sideslip angle RMS of ~10 deg
     Vector13 SH_BETA;
     Vector8 SK_BETA;
@@ -296,15 +268,15 @@ void NavEKF3_core::FuseSideslip()
     Vector24 H_BETA;
 
     // copy required states to local variable names
-    q0 = stateStruct.quat[0];
-    q1 = stateStruct.quat[1];
-    q2 = stateStruct.quat[2];
-    q3 = stateStruct.quat[3];
-    vn = stateStruct.velocity.x;
-    ve = stateStruct.velocity.y;
-    vd = stateStruct.velocity.z;
-    vwn = stateStruct.wind_vel.x;
-    vwe = stateStruct.wind_vel.y;
+    const ftype q0 = stateStruct.quat[0];
+    const ftype q1 = stateStruct.quat[1];
+    const ftype q2 = stateStruct.quat[2];
+    const ftype q3 = stateStruct.quat[3];
+    const ftype vn = stateStruct.velocity.x;
+    const ftype ve = stateStruct.velocity.y;
+    const ftype vd = stateStruct.velocity.z;
+    const ftype vwn = stateStruct.wind_vel.x;
+    const ftype vwe = stateStruct.wind_vel.y;
 
     // calculate predicted wind relative velocity in NED
     vel_rel_wind.x = vn - vwn;
@@ -440,32 +412,22 @@ void NavEKF3_core::FuseSideslip()
         }
         stateStruct.quat.normalize();
 
-        // correct the covariance P = (I - K*H)*P
-        // take advantage of the empty columns in KH to reduce the
-        // number of operations
+        // correct the covariance P = (I - K*H)*P = P - K*H*P. take advantage of
+        // the zero elements of H to reduce the number of operations.
         for (unsigned i = 0; i<=stateIndexLim; i++) {
-            for (unsigned j = 0; j<=6; j++) {
-                KH[i][j] = Kfusion[i] * H_BETA[j];
-            }
-            for (unsigned j = 7; j<=21; j++) {
-                KH[i][j] = 0.0f;
-            }
-            for (unsigned j = 22; j<=23; j++) {
-                KH[i][j] = Kfusion[i] * H_BETA[j];
-            }
-        }
-        for (unsigned j = 0; j<=stateIndexLim; j++) {
-            for (unsigned i = 0; i<=stateIndexLim; i++) {
+            // j as the inner loop allows the compiler to hoist the KH product
+            // to save computation, and do the inner indexing more efficiently.
+            for (unsigned j = 0; j<=stateIndexLim; j++) {
                 ftype res = 0;
-                res += KH[i][0] * P[0][j];
-                res += KH[i][1] * P[1][j];
-                res += KH[i][2] * P[2][j];
-                res += KH[i][3] * P[3][j];
-                res += KH[i][4] * P[4][j];
-                res += KH[i][5] * P[5][j];
-                res += KH[i][6] * P[6][j];
-                res += KH[i][22] * P[22][j];
-                res += KH[i][23] * P[23][j];
+                res += (Kfusion[i] * H_BETA[0]) * P[0][j];
+                res += (Kfusion[i] * H_BETA[1]) * P[1][j];
+                res += (Kfusion[i] * H_BETA[2]) * P[2][j];
+                res += (Kfusion[i] * H_BETA[3]) * P[3][j];
+                res += (Kfusion[i] * H_BETA[4]) * P[4][j];
+                res += (Kfusion[i] * H_BETA[5]) * P[5][j];
+                res += (Kfusion[i] * H_BETA[6]) * P[6][j];
+                res += (Kfusion[i] * H_BETA[22]) * P[22][j];
+                res += (Kfusion[i] * H_BETA[23]) * P[23][j];
                 KHP[i][j] = res;
             }
         }
@@ -490,8 +452,8 @@ void NavEKF3_core::FuseSideslip()
 void NavEKF3_core::FuseDragForces()
 {
     // drag model parameters
-    const ftype bcoef_x = frontend->_ballisticCoef_x;
-    const ftype bcoef_y = frontend->_ballisticCoef_y;
+    const ftype bcoef_x = frontend->_ballisticCoef_x.get();
+    const ftype bcoef_y = frontend->_ballisticCoef_y.get();
     const ftype mcoef = frontend->_momentumDragCoef.get();
     const bool using_bcoef_x = bcoef_x > 1.0f;
     const bool using_bcoef_y = bcoef_y > 1.0f;
@@ -500,7 +462,7 @@ void NavEKF3_core::FuseDragForces()
     ZERO_FARRAY(Kfusion);
     Vector24 Hfusion; // Observation Jacobians
     const ftype R_ACC = sq(fmaxF(frontend->_dragObsNoise, 0.5f));
-    const ftype density_ratio = sqrtF(dal.get_EAS2TAS());
+    const ftype density_ratio = 1.0f/sq(dal.get_EAS2TAS());
     const ftype rho = fmaxF(1.225f * density_ratio, 0.1f); // air density
 
     // get latest estimated orientation
@@ -715,32 +677,22 @@ void NavEKF3_core::FuseDragForces()
         }
         stateStruct.quat.normalize();
 
-        // correct the covariance P = (I - K*H)*P
-        // take advantage of the empty columns in KH to reduce the
-        // number of operations
+        // correct the covariance P = (I - K*H)*P = P - K*H*P. take advantage of
+        // the zero elements of H to reduce the number of operations.
         for (unsigned i = 0; i<=stateIndexLim; i++) {
-            for (unsigned j = 0; j<=6; j++) {
-                KH[i][j] = Kfusion[i] * Hfusion[j];
-            }
-            for (unsigned j = 7; j<=21; j++) {
-                KH[i][j] = 0.0f;
-            }
-            for (unsigned j = 22; j<=23; j++) {
-                KH[i][j] = Kfusion[i] * Hfusion[j];
-            }
-        }
-        for (unsigned j = 0; j<=stateIndexLim; j++) {
-            for (unsigned i = 0; i<=stateIndexLim; i++) {
+            // j as the inner loop allows the compiler to hoist the KH product
+            // to save computation, and do the inner indexing more efficiently.
+            for (unsigned j = 0; j<=stateIndexLim; j++) {
                 ftype res = 0;
-                res += KH[i][0] * P[0][j];
-                res += KH[i][1] * P[1][j];
-                res += KH[i][2] * P[2][j];
-                res += KH[i][3] * P[3][j];
-                res += KH[i][4] * P[4][j];
-                res += KH[i][5] * P[5][j];
-                res += KH[i][6] * P[6][j];
-                res += KH[i][22] * P[22][j];
-                res += KH[i][23] * P[23][j];
+                res += (Kfusion[i] * Hfusion[0]) * P[0][j];
+                res += (Kfusion[i] * Hfusion[1]) * P[1][j];
+                res += (Kfusion[i] * Hfusion[2]) * P[2][j];
+                res += (Kfusion[i] * Hfusion[3]) * P[3][j];
+                res += (Kfusion[i] * Hfusion[4]) * P[4][j];
+                res += (Kfusion[i] * Hfusion[5]) * P[5][j];
+                res += (Kfusion[i] * Hfusion[6]) * P[6][j];
+                res += (Kfusion[i] * Hfusion[22]) * P[22][j];
+                res += (Kfusion[i] * Hfusion[23]) * P[23][j];
                 KHP[i][j] = res;
             }
         }
