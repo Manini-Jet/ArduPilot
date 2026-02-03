@@ -72,7 +72,7 @@ void AP_Mount::init()
 
     // create each instance
     for (uint8_t instance=0; instance<AP_MOUNT_MAX_INSTANCES; instance++) {
-        switch (get_mount_type(instance)) {
+        switch (static_cast<Type>(_params[instance].type.get())) {
         case Type::None:
             break;
 #if HAL_MOUNT_SERVO_ENABLED
@@ -238,7 +238,6 @@ AP_Mount::Type AP_Mount::get_mount_type(uint8_t instance) const
     if (instance >= AP_MOUNT_MAX_INSTANCES) {
         return Type::None;
     }
-
     return (Type)_params[instance].type.get();
 }
 
@@ -249,8 +248,6 @@ bool AP_Mount::has_pan_control(uint8_t instance) const
     if (backend == nullptr) {
         return false;
     }
-
-    // ask backend if it support pan
     return backend->has_pan_control();
 }
 
@@ -261,8 +258,6 @@ MAV_MOUNT_MODE AP_Mount::get_mode(uint8_t instance) const
     if (backend == nullptr) {
         return MAV_MOUNT_MODE_RETRACT;
     }
-
-    // ask backend its mode
     return backend->get_mode();
 }
 
@@ -284,8 +279,6 @@ void AP_Mount::set_mode(uint8_t instance, enum MAV_MOUNT_MODE mode)
     if (backend == nullptr) {
         return;
     }
-
-    // call backend's set_mode
     backend->set_mode(mode);
 }
 
@@ -297,8 +290,6 @@ void AP_Mount::set_yaw_lock(uint8_t instance, bool yaw_lock)
     if (backend == nullptr) {
         return;
     }
-
-    // call backend's set_yaw_lock
     backend->set_yaw_lock(yaw_lock);
 }
 
@@ -310,8 +301,6 @@ void AP_Mount::set_roll_lock(uint8_t instance, bool roll_lock)
     if (backend == nullptr) {
         return;
     }
-
-    // call backend's set_roll_lock
     backend->set_roll_lock(roll_lock);
 }
 
@@ -323,8 +312,6 @@ void AP_Mount::set_pitch_lock(uint8_t instance, bool pitch_lock)
     if (backend == nullptr) {
         return;
     }
-
-    // call backend's set_pitch_lock
     backend->set_pitch_lock(pitch_lock);
 }
 
@@ -338,8 +325,6 @@ void AP_Mount::set_angle_target(uint8_t instance, float roll_deg, float pitch_de
     if (backend == nullptr) {
         return;
     }
-
-    // send command to backend
     backend->set_angle_target(roll_deg, pitch_deg, yaw_deg, yaw_is_earth_frame);
 }
 
@@ -351,18 +336,18 @@ void AP_Mount::set_rate_target(uint8_t instance, float roll_degs, float pitch_de
     if (backend == nullptr) {
         return;
     }
-
-    // send command to backend
     backend->set_rate_target(roll_degs, pitch_degs, yaw_degs, yaw_lock);
 }
 
 MAV_RESULT AP_Mount::handle_command_do_mount_configure(const mavlink_command_int_t &packet)
 {
-    auto *backend = get_primary();
+    // MAVLink does not support gimbal_device_id in this message.
+    // Since it is unclear whether the spec implies commanding "the primary gimbal device" or "ALL gimbal devices",
+    // the (arbitrary?) choice is made clear here.
+    auto *backend = get_instance(_primary);
     if (backend == nullptr) {
         return MAV_RESULT_FAILED;
     }
-
     backend->set_mode((MAV_MOUNT_MODE)packet.param1);
 
     return MAV_RESULT_ACCEPTED;
@@ -371,26 +356,19 @@ MAV_RESULT AP_Mount::handle_command_do_mount_configure(const mavlink_command_int
 
 MAV_RESULT AP_Mount::handle_command_do_mount_control(const mavlink_command_int_t &packet)
 {
-    auto *backend = get_primary();
+    // MAVLink does not support gimbal_device_id in this message.
+    // Since it is unclear whether the spec implies commanding "the primary gimbal device" or "ALL gimbal devices",
+    // the (arbitrary?) choice is made clear here.
+    auto *backend = get_instance(_primary);
     if (backend == nullptr) {
         return MAV_RESULT_FAILED;
     }
-
     return backend->handle_command_do_mount_control(packet);
 }
 
 MAV_RESULT AP_Mount::handle_command_do_gimbal_manager_pitchyaw(const mavlink_command_int_t &packet)
 {
-    AP_Mount_Backend *backend;
-
-    // check gimbal device id.  0 is primary, 1 is 1st gimbal, 2 is
-    // 2nd gimbal, etc
-    const uint8_t instance = packet.z;
-    if (instance == 0) {
-        backend = get_primary();
-    } else {
-        backend = get_instance(instance - 1);
-    }
+    auto *backend = mount_device_from_mavlink_gimbal_id(packet.z);
 
     if (backend == nullptr) {
         return MAV_RESULT_FAILED;
@@ -438,37 +416,20 @@ MAV_RESULT AP_Mount::handle_command_do_gimbal_manager_pitchyaw(const mavlink_com
 // handle mav_cmd_do_gimbal_manager_configure for deconflicting different mavlink message senders
 MAV_RESULT AP_Mount::handle_command_do_gimbal_manager_configure(const mavlink_command_int_t &packet, const mavlink_message_t &msg)
 {
-    AP_Mount_Backend *backend;
-
-    // check gimbal device id.  0 is primary, 1 is 1st gimbal, 2 is 2nd gimbal, etc
-    const uint8_t instance = packet.z;
-    if (instance == 0) {
-        backend = get_primary();
-    } else {
-        backend = get_instance(instance - 1);
-    }
+    auto *backend = mount_device_from_mavlink_gimbal_id(packet.z);
 
     if (backend == nullptr) {
         return MAV_RESULT_FAILED;
     }
-
     return backend->handle_command_do_gimbal_manager_configure(packet, msg);
 }
 
-void AP_Mount::handle_gimbal_manager_set_attitude(const mavlink_message_t &msg) {
+void AP_Mount::handle_gimbal_manager_set_attitude(const mavlink_message_t &msg)
+{
     mavlink_gimbal_manager_set_attitude_t packet;
     mavlink_msg_gimbal_manager_set_attitude_decode(&msg,&packet);
 
-    AP_Mount_Backend *backend;
-
-    // check gimbal device id.  0 is primary, 1 is 1st gimbal, 2 is
-    // 2nd gimbal, etc
-    const uint8_t instance = packet.gimbal_device_id;
-    if (instance == 0) {
-        backend = get_primary();
-    } else {
-        backend = get_instance(instance - 1);
-    }
+    auto *backend = mount_device_from_mavlink_gimbal_id(packet.gimbal_device_id);
 
     if (backend == nullptr) {
         return;
@@ -525,16 +486,7 @@ void AP_Mount::handle_gimbal_manager_set_pitchyaw(const mavlink_message_t &msg)
     mavlink_gimbal_manager_set_pitchyaw_t packet;
     mavlink_msg_gimbal_manager_set_pitchyaw_decode(&msg,&packet);
 
-    AP_Mount_Backend *backend;
-
-    // check gimbal device id.  0 is primary, 1 is 1st gimbal, 2 is
-    // 2nd gimbal, etc
-    const uint8_t instance = packet.gimbal_device_id;
-    if (instance == 0) {
-        backend = get_primary();
-    } else {
-        backend = get_instance(instance - 1);
-    }
+    auto *backend = mount_device_from_mavlink_gimbal_id(packet.gimbal_device_id);
 
     if (backend == nullptr) {
         return;
@@ -664,7 +616,7 @@ bool AP_Mount::get_poi(uint8_t instance, Quaternion &quat, Location &loc, Locati
     if (backend == nullptr) {
         return false;
     }
-    return backend->get_poi(instance, quat, loc, poi_loc);
+    return backend->get_poi(quat, loc, poi_loc);
 }
 #endif
 
@@ -676,8 +628,6 @@ void AP_Mount::set_poi_lock(uint8_t instance)
     if (backend == nullptr) {
         return;
     }
-
-    // call backend's set_poi_lock
     backend->set_poi_lock();
 }
 
@@ -687,8 +637,6 @@ void AP_Mount::clear_poi_lock(uint8_t instance)
     if (backend == nullptr) {
         return;
     }
-
-    // call backend's clear_poi_lock
     backend->clear_poi_lock();
 }
 
@@ -698,8 +646,6 @@ void AP_Mount::suspend_poi_lock(uint8_t instance)
     if (backend == nullptr) {
         return;
     }
-
-    // call backend's suspend_poi_lock
     backend->suspend_poi_lock();
 }
 #endif // AP_MOUNT_POI_LOCK_ENABLED
@@ -738,9 +684,9 @@ bool AP_Mount::get_attitude_euler(uint8_t instance, float& roll_deg, float& pitc
 // any failure_msg returned will not include a prefix
 bool AP_Mount::pre_arm_checks(char *failure_msg, uint8_t failure_msg_len)
 {
-    // check type parameters
+    // Check that every mount with a non-none type was instantiated.
     for (uint8_t i=0; i<AP_MOUNT_MAX_INSTANCES; i++) {
-        if ((get_mount_type(i) != Type::None) && (_backends[i] == nullptr)) {
+        if ((static_cast<Type>(_params[i].type.get()) != Type::None) && (_backends[i] == nullptr)) {
             strncpy(failure_msg, "check TYPE", failure_msg_len);
             return false;
         }
@@ -833,7 +779,6 @@ void AP_Mount::set_target_sysid(uint8_t instance, uint8_t sysid)
     if (backend == nullptr) {
         return;
     }
-    // call instance's set target SYSID cmd
     backend->set_target_sysid(sysid);
 }
 
@@ -1011,17 +956,25 @@ bool AP_Mount::set_rangefinder_enable(uint8_t instance, bool enable)
     return backend->set_rangefinder_enable(enable);
 }
 
-AP_Mount_Backend *AP_Mount::get_primary() const
-{
-    return get_instance(_primary);
-}
-
 AP_Mount_Backend *AP_Mount::get_instance(uint8_t instance) const
 {
     if (instance >= ARRAY_SIZE(_backends)) {
         return nullptr;
     }
     return _backends[instance];
+}
+
+// This is the mapping between gimbal_device_id (defined by MAVLink) and actual devices (aka 'instances', 'backends')
+AP_Mount_Backend *AP_Mount::mount_device_from_mavlink_gimbal_id(uint8_t gimbal_device_id) const
+{
+    // FIXME: This function's behavior when gimbal_device_id == 0 is a bug. (That should indicate 'all mounts', not 'primary'.)
+    // Affects: Users working with multiple mounts.
+    // Workaround: Leave this as-is until it can be fixed in synchrony with upstream to prevent unexpected behavior-change.
+    // See: https://github.com/ArduPilot/ardupilot/issues/31940
+    if (gimbal_device_id == 0) {
+        return get_instance(_primary);
+    }
+    return get_instance(gimbal_device_id - 1);
 }
 
 // pass a GIMBAL_REPORT message to the backend
