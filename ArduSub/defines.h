@@ -120,6 +120,16 @@ enum LoggingParameters {
 #define FS_TEMP_DISABLED        0
 #define FS_TEMP_WARN_ONLY       1
 
+// Depth failsafe thresholds (in meters, positive = deeper)
+#define FS_DEPTH_WARN_DEFAULT   90  // Warning depth in meters
+#define FS_DEPTH_MAX_DEFAULT    100 // Maximum depth in meters before failsafe action is triggered
+// Depth failsafe definitions (FS_DEPTH_DISABLE parameter)
+#define FS_DEPTH_ENABLED        0   // Depth failsafe enabled
+#define FS_DEPTH_DISABLED       1   // Depth failsafe disabled
+// Depth failsafe action definitions (FS_DEPTH_MAX_ACTION parameter)
+#define FS_DEPTH_ACTION_WARN    0   // Warn only
+#define FS_DEPTH_ACTION_SURFACE 1   // Switch to surface mode
+
 // Crash failsafe options
 #define FS_CRASH_DISABLED  0
 #define FS_CRASH_WARN_ONLY 1

@@ -260,6 +260,74 @@ void Sub::failsafe_internal_temperature_check()
     }
 }
 
+// Depth failsafe check
+// Check if the vehicle has exceeded the depth thresholds specified by
+// FS_DEPTH_WARN and FS_DEPTH_MAX parameters to prevent hull/component implosion
+void Sub::failsafe_depth_check()
+{
+    if (g.failsafe_depth_disable == FS_DEPTH_DISABLED || !ap.depth_sensor_present) {
+        failsafe.depth_warn = false;
+        failsafe.depth_critical = false;
+        return; // Nothing to do
+    }
+
+    uint32_t tnow = AP_HAL::millis();
+    static uint32_t last_depth_warn_ms;
+    static uint32_t last_depth_warn_good_ms;
+    static uint32_t last_depth_critical_warn_ms;
+    static uint32_t last_depth_critical_good_ms;
+
+    const float curr_depth = (-barometer.get_altitude(depth_sensor_idx));
+
+    // Check warning threshold
+    if (curr_depth < g.failsafe_depth_warn) {
+        last_depth_warn_good_ms = tnow;
+        last_depth_warn_ms = tnow;
+        failsafe.depth_warn = false;
+    } else {
+        // 2 seconds with readings above warning threshold triggers warning
+        if (tnow > last_depth_warn_good_ms + 2000) {
+            if (!failsafe.depth_warn) {
+                failsafe.depth_warn = true;
+                LOGGER_WRITE_ERROR(LogErrorSubsystem::FAILSAFE_SENSORS, LogErrorCode::FAILSAFE_OCCURRED);
+                gcs().send_text(MAV_SEVERITY_WARNING, "Depth warning: %.1fm", curr_depth);
+            }
+            // Warn every 30 seconds
+            if (tnow > last_depth_warn_ms + 30000) {
+                last_depth_warn_ms = tnow;
+                gcs().send_text(MAV_SEVERITY_WARNING, "Depth warning: %.1fm", curr_depth);
+            }
+        }
+    }
+
+    // Check critical threshold
+    if (curr_depth < g.failsafe_depth_max) {
+        last_depth_critical_good_ms = tnow;
+        last_depth_critical_warn_ms = tnow;
+        failsafe.depth_critical = false;
+        return;
+    }
+
+    // 2 seconds with readings above max threshold triggers critical failsafe
+    if (tnow > last_depth_critical_good_ms + 2000) {
+        if (!failsafe.depth_critical) {
+            failsafe.depth_critical = true;
+            LOGGER_WRITE_ERROR(LogErrorSubsystem::FAILSAFE_SENSORS, LogErrorCode::FAILSAFE_OCCURRED);
+            gcs().send_text(MAV_SEVERITY_CRITICAL, "Depth critical: %.1fm! Max depth exceeded!", curr_depth);
+
+            // Take action based on configured action
+            if (g.failsafe_depth_max_action == FS_DEPTH_ACTION_SURFACE && motors.armed()) {
+                set_mode(Mode::Number::SURFACE, ModeReason::DEPTH_FAILSAFE);
+            }
+        }
+        // Warn every 30 seconds
+        if (tnow > last_depth_critical_warn_ms + 30000) {
+            last_depth_critical_warn_ms = tnow;
+            gcs().send_text(MAV_SEVERITY_CRITICAL, "Depth critical: %.1fm! Max depth exceeded!", curr_depth);
+        }
+    }
+}
+
 // Check if we are leaking and perform appropriate action
 void Sub::failsafe_leak_check()
 {

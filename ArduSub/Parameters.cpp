@@ -95,7 +95,37 @@ const AP_Param::Info Sub::var_info[] = {
     // @Values: 0:Disabled,1:Warn only
     // @User: Standard
     GSCALAR(failsafe_temperature, "FS_TEMP_ENABLE", FS_TEMP_DISABLED),
-    
+
+    // @Param: FS_DEPTH_DISABLE
+    // @DisplayName: Depth Failsafe Disable
+    // @Description: Disables the depth (external pressure) failsafe. When enabled, the failsafe monitors the vehicle's depth and triggers warnings or actions when thresholds are exceeded to prevent hull/component implosion.
+    // @Values: 0:Enabled,1:Disabled
+    // @User: Standard
+    GSCALAR(failsafe_depth_disable, "FS_DEPTH_DISABLE", FS_DEPTH_ENABLED),
+
+    // @Param: FS_DEPTH_MAX
+    // @DisplayName: Depth Failsafe Maximum Depth
+    // @Description: The maximum depth in meters at which the failsafe action (FS_DEPTH_MAX_ACTION) will be triggered. This should be set based on the depth rating of the vehicle's components.
+    // @Units: m
+    // @Range: 1 500
+    // @User: Standard
+    GSCALAR(failsafe_depth_max, "FS_DEPTH_MAX", FS_DEPTH_MAX_DEFAULT),
+
+    // @Param: FS_DEPTH_WARN
+    // @DisplayName: Depth Failsafe Warning Depth
+    // @Description: The depth in meters at which a warning will be sent to the ground station. This should be set below FS_DEPTH_MAX to provide advance warning before the maximum depth is reached.
+    // @Units: m
+    // @Range: 1 500
+    // @User: Standard
+    GSCALAR(failsafe_depth_warn, "FS_DEPTH_WARN", FS_DEPTH_WARN_DEFAULT),
+
+    // @Param: FS_DEPTH_MAX_ACTION
+    // @DisplayName: Depth Failsafe Maximum Depth Action
+    // @Description: The action to take when the vehicle exceeds the maximum depth (FS_DEPTH_MAX).
+    // @Values: 0:Warn only,1:Enter surface mode
+    // @User: Standard
+    GSCALAR(failsafe_depth_max_action, "FS_DEPTH_MAX_ACTION", FS_DEPTH_ACTION_SURFACE),
+
 #if AP_SUB_RC_ENABLED        
     // @Param: FS_THR_ENABLE
     // @DisplayName: Throttle Failsafe Enable
