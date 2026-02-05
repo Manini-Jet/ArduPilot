@@ -265,7 +265,8 @@ void Sub::failsafe_internal_temperature_check()
 // FS_DEPTH_WARN and FS_DEPTH_MAX parameters to prevent hull/component implosion
 void Sub::failsafe_depth_check()
 {
-    if (g.failsafe_depth_disable == FS_DEPTH_DISABLED || !ap.depth_sensor_present) {
+    // Return if no depth sensor present or both thresholds not configured(negative)
+    if ((g.failsafe_depth_critical <= 0.0f && g.failsafe_depth_warn <= 0.0f) || !ap.depth_sensor_present ) {
         failsafe.depth_warn = false;
         failsafe.depth_critical = false;
         return; // Nothing to do
@@ -279,29 +280,31 @@ void Sub::failsafe_depth_check()
 
     const float curr_depth = (-barometer.get_altitude(depth_sensor_idx));
 
-    // Check warning threshold
-    if (curr_depth < g.failsafe_depth_warn) {
-        last_depth_warn_good_ms = tnow;
-        last_depth_warn_ms = tnow;
-        failsafe.depth_warn = false;
-    } else {
-        // 2 seconds with readings above warning threshold triggers warning
-        if (tnow > last_depth_warn_good_ms + 2000) {
-            if (!failsafe.depth_warn) {
-                failsafe.depth_warn = true;
-                LOGGER_WRITE_ERROR(LogErrorSubsystem::FAILSAFE_SENSORS, LogErrorCode::FAILSAFE_OCCURRED);
-                gcs().send_text(MAV_SEVERITY_WARNING, "Depth warning: %.1fm", curr_depth);
-            }
-            // Warn every 30 seconds
-            if (tnow > last_depth_warn_ms + 30000) {
-                last_depth_warn_ms = tnow;
-                gcs().send_text(MAV_SEVERITY_WARNING, "Depth warning: %.1fm", curr_depth);
+    // Check warning threshold (skip if not configured)
+    if (g.failsafe_depth_warn > 0.0f) {
+        if (curr_depth < g.failsafe_depth_warn) {
+            last_depth_warn_good_ms = tnow;
+            last_depth_warn_ms = tnow;
+            failsafe.depth_warn = false;
+        } else {
+            // 2 seconds with readings above warning threshold triggers warning
+            if (tnow > last_depth_warn_good_ms + 2000) {
+                if (!failsafe.depth_warn) {
+                    failsafe.depth_warn = true;
+                    LOGGER_WRITE_ERROR(LogErrorSubsystem::FAILSAFE_SENSORS, LogErrorCode::FAILSAFE_OCCURRED);
+                    gcs().send_text(MAV_SEVERITY_WARNING, "Depth warning: %.1fm", curr_depth);
+                }
+                // Warn every 30 seconds
+                if (tnow > last_depth_warn_ms + 30000) {
+                    last_depth_warn_ms = tnow;
+                    gcs().send_text(MAV_SEVERITY_WARNING, "Depth warning: %.1fm", curr_depth);
+                }
             }
         }
     }
 
-    // Check critical threshold
-    if (curr_depth < g.failsafe_depth_max) {
+    // Check critical/maximum threshold (skip if not configured)
+    if (g.failsafe_depth_critical <= 0.0f || curr_depth < g.failsafe_depth_critical) {
         last_depth_critical_good_ms = tnow;
         last_depth_critical_warn_ms = tnow;
         failsafe.depth_critical = false;
@@ -315,8 +318,8 @@ void Sub::failsafe_depth_check()
             LOGGER_WRITE_ERROR(LogErrorSubsystem::FAILSAFE_SENSORS, LogErrorCode::FAILSAFE_OCCURRED);
             gcs().send_text(MAV_SEVERITY_CRITICAL, "Depth critical: %.1fm! Max depth exceeded!", curr_depth);
 
-            // Take action based on configured action
-            if (g.failsafe_depth_max_action == FS_DEPTH_ACTION_SURFACE && motors.armed()) {
+            // Switch to configured mode(SURFACE)
+            if (g.failsafe_depth_critical_action == FS_DEPTH_SURFACE && motors.armed()) {
                 set_mode(Mode::Number::SURFACE, ModeReason::DEPTH_FAILSAFE);
             }
         }
