@@ -1198,6 +1198,10 @@ private:
     // soaring.cpp
 #if HAL_SOARING_ENABLED
     void update_soaring();
+    bool set_soaring_altitude();
+
+    // This is used by some modes to reset altitude target after soaring was deactivated
+    bool soaring_was_active = false;
 #endif
 
     // RC_Channel.cpp

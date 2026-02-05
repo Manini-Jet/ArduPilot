@@ -359,6 +359,8 @@ public:
     const char *name() const override { return "Guided"; }
     const char *name4() const override { return "GUID"; }
 
+    bool does_automatic_thermal_switch() const override { return true; }
+
     // methods that affect movement of the vehicle in this mode
     void update() override;
 
@@ -433,6 +435,8 @@ public:
     Number mode_number() const override { return Number::LOITER; }
     const char *name() const override { return "Loiter"; }
     const char *name4() const override { return "LOIT"; }
+
+    bool does_automatic_thermal_switch() const override { return true; }
 
     // methods that affect movement of the vehicle in this mode
     void update() override;
