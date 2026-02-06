@@ -123,8 +123,6 @@ enum LoggingParameters {
 // Depth failsafe thresholds
 // Special value to indicate a depth level has not been configured, so the failsafe should not trigger
 #define FS_DEPTH_DISABLED       -1
-#define FS_DEPTH_WARN_DEFAULT   FS_DEPTH_DISABLED  
-#define FS_DEPTH_CRITICAL_DEFAULT    FS_DEPTH_DISABLED  // Just to indicate they have not been configured(use the same special value of -1)
 // Depth failsafe options
 #define FS_DEPTH_WARN_ONLY   0
 #define FS_DEPTH_SURFACE     1   // Switch to surface mode

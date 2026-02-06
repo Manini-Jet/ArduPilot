@@ -265,8 +265,12 @@ void Sub::failsafe_internal_temperature_check()
 // FS_DEPTH_WARN and FS_DEPTH_MAX parameters to prevent hull/component implosion
 void Sub::failsafe_depth_check()
 {
-    // Return if no depth sensor present or both thresholds not configured(negative)
-    if ((g.failsafe_depth_critical <= 0.0f && g.failsafe_depth_warn <= 0.0f) || !ap.depth_sensor_present ) {
+    // Return if no depth sensor present or both thresholds not configured
+    if (
+        (g.failsafe_depth_critical == FS_DEPTH_DISABLED && 
+         g.failsafe_depth_warn == FS_DEPTH_DISABLED) || 
+        !ap.depth_sensor_present
+    ) {
         failsafe.depth_warn = false;
         failsafe.depth_critical = false;
         return; // Nothing to do
@@ -281,7 +285,7 @@ void Sub::failsafe_depth_check()
     const float curr_depth = (-barometer.get_altitude(depth_sensor_idx));
 
     // Check warning threshold (skip if not configured)
-    if (g.failsafe_depth_warn > 0.0f) {
+    if (g.failsafe_depth_warn != FS_DEPTH_DISABLED) {
         if (curr_depth < g.failsafe_depth_warn) {
             last_depth_warn_good_ms = tnow;
             last_depth_warn_ms = tnow;
@@ -304,7 +308,7 @@ void Sub::failsafe_depth_check()
     }
 
     // Check critical/maximum threshold (skip if not configured)
-    if (g.failsafe_depth_critical <= 0.0f || curr_depth < g.failsafe_depth_critical) {
+    if (g.failsafe_depth_critical == FS_DEPTH_DISABLED || curr_depth < g.failsafe_depth_critical) {
         last_depth_critical_good_ms = tnow;
         last_depth_critical_warn_ms = tnow;
         failsafe.depth_critical = false;
