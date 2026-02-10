@@ -880,7 +880,7 @@ bool RangeFinder::set_temperature(uint8_t instance, float temperature)
     state[instance].temperature_external_use = true;
     return true;
 }
-#endif
+#endif  // AP_TEMPERATURE_SENSOR_ENABLED
 #if HAL_LOGGING_ENABLED
 // Write an RFND (rangefinder) packet
 void RangeFinder::Log_RFND() const
