@@ -862,7 +862,7 @@ bool RangeFinder::get_temp(uint8_t instance, float &temp) const
         temp = state[instance].temperature_external;
         return true;
     }
-#endif
+#endif  // AP_TEMPERATURE_SENSOR_ENABLED
 
     return backend->get_temp(temp);
 }
