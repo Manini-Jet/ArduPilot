@@ -239,6 +239,8 @@ private:
         uint8_t internal_temperature : 1; // true if temperature is over threshold
         uint8_t crash                : 1; // true if we are crashed
         uint8_t sensor_health        : 1; // true if at least one sensor has triggered a failsafe (currently only used for depth in depth enabled modes)
+        uint8_t depth_warn           : 1; // true if depth warning threshold exceeded
+        uint8_t depth_critical       : 1; // true if depth critical threshold exceeded
     } failsafe;
 
     bool any_failsafe_triggered() const {
@@ -253,6 +255,7 @@ private:
             || failsafe.internal_temperature
             || failsafe.crash
             || failsafe.sensor_health
+            || failsafe.depth_critical
         );
     }
 
@@ -559,6 +562,7 @@ private:
     void failsafe_leak_check();
     void failsafe_internal_pressure_check();
     void failsafe_internal_temperature_check();
+    void failsafe_depth_check();
 
     void failsafe_terrain_act(void);
 
