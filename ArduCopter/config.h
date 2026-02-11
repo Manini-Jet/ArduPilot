@@ -492,8 +492,8 @@
  # define POSHOLD_BRAKE_RATE_DEFAULT    8       // default POSHOLD_BRAKE_RATE param value.  Rotation rate during braking in deg/sec
  # define POSHOLD_BRAKE_RATE_MIN        4       // default POSHOLD_BRAKE_RATE param value.  Rotation rate during braking in deg/sec
 #endif
-#ifndef POSHOLD_BRAKE_ANGLE_DEFAULT
- # define POSHOLD_BRAKE_ANGLE_DEFAULT   3000    // default POSHOLD_BRAKE_ANGLE param value.  Max lean angle during braking in centi-degrees
+#ifdef POSHOLD_BRAKE_ANGLE_DEFAULT
+ #error "POSHOLD_BRAKE_ANGLE_DEFAULT definition replaced with POSHOLD_BRAKE_ANGLE_DEG_DEFAULT (in degrees)"
 #endif
 
 //////////////////////////////////////////////////////////////////////////////
